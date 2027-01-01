@@ -152,14 +152,12 @@ def max_drawdown(prices: pd.DataFrame, tickers: list[str], start: pd.Timestamp, 
     if not available:
         return None
     window = prices.loc[(prices.index >= start) & (prices.index <= end), available]
-    daily_returns = window.pct_change(fill_method=None)
-    # Equal-weight the daily returns of available constituents. This is a
-    # transparent approximation; it does not rebalance the portfolio monthly.
-    portfolio_returns = daily_returns.mean(axis=1, skipna=True).dropna()
-    if portfolio_returns.empty:
+    # Buy-and-hold portfolio: allocate equal capital at entry and let weights drift.
+    normalized = window.apply(lambda column: column / column.dropna().iloc[0])
+    portfolio_wealth = normalized.mean(axis=1, skipna=True).dropna()
+    if portfolio_wealth.empty:
         return None
-    wealth = (1 + portfolio_returns).cumprod()
-    drawdown = wealth / wealth.cummax() - 1
+    drawdown = portfolio_wealth / portfolio_wealth.cummax() - 1
     return float(drawdown.min() * 100)
 
 
