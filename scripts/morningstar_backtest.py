@@ -152,6 +152,9 @@ def max_drawdown(prices: pd.DataFrame, tickers: list[str], start: pd.Timestamp, 
     if not available:
         return None
     window = prices.loc[(prices.index >= start) & (prices.index <= end), available]
+    window = window.dropna(axis=1, how="all")
+    if window.empty:
+        return None
     # Buy-and-hold portfolio: allocate equal capital at entry and let weights drift.
     normalized = window.apply(lambda column: column / column.dropna().iloc[0])
     portfolio_wealth = normalized.mean(axis=1, skipna=True).dropna()
@@ -168,9 +171,13 @@ def build_summary(universe: pd.DataFrame, details: pd.DataFrame, benchmarks: pd.
         if year_details.empty:
             continue
         start, end = get_period(group.iloc[0], entry_mode)
+        top10_tickers = (
+            group.dropna(subset=["discount_to_fair_value"])
+            .nlargest(10, "discount_to_fair_value")["ticker"].tolist()
+        )
         for label, selection in (
             ("all_stocks", year_details),
-            ("top10_discount", year_details.dropna(subset=["discount_to_fair_value"]).nlargest(10, "discount_to_fair_value")),
+            ("top10_discount", year_details[year_details["ticker"].isin(top10_tickers)]),
         ):
             if selection.empty:
                 continue
